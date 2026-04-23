@@ -23,15 +23,24 @@ export async function GET() {
     orderBy: { createdAt: "desc" },
     include: {
       user: { select: { id: true, name: true, image: true, username: true } },
+      media: { orderBy: { order: "asc" } },
     },
   });
+
+  type StoryItem = {
+    id: string;
+    caption: string | null;
+    bgColor: string;
+    createdAt: string;
+    media: { id: string; url: string; type: string; filterName: string | null; order: number }[];
+  };
 
   // group by user
   const byUser = new Map<
     string,
     {
       user: { id: string; name: string | null; image: string | null; username: string | null };
-      stories: { id: string; caption: string | null; bgColor: string; createdAt: string }[];
+      stories: StoryItem[];
     }
   >();
   for (const s of stories) {
@@ -41,6 +50,13 @@ export async function GET() {
       caption: s.caption,
       bgColor: s.bgColor,
       createdAt: s.createdAt.toISOString(),
+      media: s.media.map((m) => ({
+        id: m.id,
+        url: m.url,
+        type: m.type,
+        filterName: m.filterName,
+        order: m.order,
+      })),
     });
     byUser.set(s.userId, arr);
   }
@@ -54,8 +70,17 @@ export async function POST(req: Request) {
     caption?: string;
     bgColor?: string;
     lyricId?: string;
+    media?: {
+      url: string;
+      type: string;
+      thumbnailUrl?: string;
+      durationSec?: number;
+      filterName?: string;
+      order?: number;
+    }[];
   };
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const mediaItems = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
   const story = await prisma.story.create({
     data: {
       userId: me.id,
@@ -63,6 +88,18 @@ export async function POST(req: Request) {
       bgColor: body.bgColor || "#111827",
       lyricId: body.lyricId || null,
       expiresAt,
+      media: mediaItems.length
+        ? {
+            create: mediaItems.map((m, i) => ({
+              url: m.url,
+              type: m.type === "video" ? "video" : "image",
+              thumbnailUrl: m.thumbnailUrl || null,
+              durationSec: m.durationSec ?? null,
+              filterName: m.filterName || null,
+              order: m.order ?? i,
+            })),
+          }
+        : undefined,
     },
   });
   return NextResponse.json({ ok: true, story });

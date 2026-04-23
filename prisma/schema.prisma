@@ -65,6 +65,7 @@ model User {
   lyricLikes   LyricLike[]
   stories      Story[]
   posts        Post[]
+  userReels    UserReel[]
   following    Follow[]   @relation("follower")
   followers    Follow[]   @relation("following")
 }
@@ -94,6 +95,7 @@ model Lyric {
   song     Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
   likes    LyricLike[]
   posts    Post[]
+  userReels UserReel[]
 
   @@unique([songId, lineIdx])
   @@index([songId])
@@ -136,7 +138,8 @@ model Story {
   createdAt DateTime @default(now())
   expiresAt DateTime
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media Media[]
 
   @@index([userId])
   @@index([expiresAt])
@@ -151,9 +154,59 @@ model Post {
   caption   String?
   createdAt DateTime @default(now())
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lyric Lyric @relation(fields: [lyricId], references: [id], onDelete: Cascade)
+  user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lyric Lyric   @relation(fields: [lyricId], references: [id], onDelete: Cascade)
+  media Media[]
 
   @@index([userId])
   @@index([createdAt])
+}
+
+// User-uploaded reels — short video ≤30s with optional synced lyric overlay.
+// Distinct from catalog Songs/Lyrics (which power the karaoke reels).
+model UserReel {
+  id        String   @id @default(cuid())
+  userId    String
+  lyricId   String?
+  caption   String?
+  createdAt DateTime @default(now())
+
+  user  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lyric Lyric?  @relation(fields: [lyricId], references: [id], onDelete: SetNull)
+  media Media[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// Uploaded image or video attached to a Post, Story, or UserReel. Polymorphic
+// via nullable FK columns; exactly one of postId/storyId/reelId is set.
+model Media {
+  id           String   @id @default(cuid())
+  url          String
+  type         String   // 'image' | 'video'
+  thumbnailUrl String?
+  durationSec  Int?
+  width        Int?
+  height       Int?
+  // CSS filter name applied client-side before upload ('none', 'grayscale',
+  // 'sepia', 'vintage', 'cool', 'warm', 'high-contrast'). Stored so the feed
+  // can annotate but the media on disk is already baked with the filter.
+  filterName   String?
+  // 0-based position within its parent (for carousel order).
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  postId  String?
+  post    Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  storyId String?
+  story   Story?    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+
+  reelId  String?
+  reel    UserReel? @relation(fields: [reelId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([storyId])
+  @@index([reelId])
 }
