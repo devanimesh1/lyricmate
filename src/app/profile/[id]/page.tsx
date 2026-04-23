@@ -135,7 +135,7 @@ export default function UserProfilePage({
 
       <div>
         <h2 className="mb-2 text-sm font-semibold text-zinc-300">Posts</h2>
-        <PostsGrid userId={data.user.id} isMe={false} />
+        <PostsGrid userId={data.user.id} isMe={data.isMe} />
       </div>
 
       <div>

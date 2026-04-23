@@ -42,9 +42,12 @@ export default function HomePage() {
   const [section, setSection] = useState<"foryou" | "friends">("foryou");
 
   useEffect(() => {
-    if (status !== "authenticated") {
-      // Unauthenticated users get the old /api/songs fallback
-      fetch("/api/songs")
+    if (status === "loading") return;
+
+    const controller = new AbortController();
+
+    if (status === "unauthenticated") {
+      fetch("/api/songs", { signal: controller.signal })
         .then((r) => r.json())
         .then((d) => {
           setFeed({
@@ -55,20 +58,25 @@ export default function HomePage() {
           });
           setLoading(false);
         })
-        .catch(() => setLoading(false));
-      return;
+        .catch((err) => {
+          if (err?.name !== "AbortError") setLoading(false);
+        });
+      return () => controller.abort();
     }
-    fetch("/api/feed")
+
+    fetch("/api/feed", { signal: controller.signal })
       .then((r) => r.json())
       .then((d: FeedData) => {
         setFeed(d);
         setLoading(false);
-        // Redirect to onboarding if user has not completed it
         if (!d.onboardedAt) {
           router.replace("/onboarding");
         }
       })
-      .catch(() => setLoading(false));
+      .catch((err) => {
+        if (err?.name !== "AbortError") setLoading(false);
+      });
+    return () => controller.abort();
   }, [status, router]);
 
   if (loading) {
