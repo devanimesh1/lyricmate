@@ -10,9 +10,9 @@ lines and invite you to follow them.
 ## Stack
 
 - **Next.js 16** (App Router, TypeScript) + **Tailwind 4**
-- **Prisma 7** + **SQLite** (via `@prisma/adapter-better-sqlite3`)
+- **Prisma 7** + **PostgreSQL** (via `@prisma/adapter-pg`)
 - **NextAuth v4** with Google OAuth
-- Deployable preview via Vercel / devinapps for the frontend
+- Deployable to Vercel with a managed Postgres (Neon / Supabase / RDS)
 
 ## Features
 
@@ -29,9 +29,20 @@ lines and invite you to follow them.
 
 ## Getting started
 
+You need a Postgres connection URL. The easiest options are:
+
+- **Local dev**: `sudo apt-get install postgresql && sudo pg_ctlcluster 14 main start`, then
+  ```
+  sudo -u postgres psql -c "CREATE USER lyricmate WITH PASSWORD 'lyricmate' SUPERUSER;"
+  sudo -u postgres psql -c "CREATE DATABASE lyricmate OWNER lyricmate;"
+  ```
+  → `DATABASE_URL="postgresql://lyricmate:lyricmate@localhost:5432/lyricmate"`
+- **Managed (prod)**: create a free Neon project at <https://console.neon.tech>
+  and copy the pooled connection string.
+
 ```bash
 npm install
-cp .env.example .env   # then fill in GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
+cp .env.example .env   # fill in DATABASE_URL, NEXTAUTH_SECRET, GOOGLE_CLIENT_ID/SECRET
 npx prisma migrate deploy
 npm run db:seed
 npm run dev
@@ -55,13 +66,31 @@ NEXTAUTH_URL=http://localhost:3000
 NEXTAUTH_SECRET="$(openssl rand -base64 32)"
 ```
 
+## Deploying to Vercel + Neon
+
+1. Create a Neon project and copy the **pooled** connection string
+   (ends with `?sslmode=require`).
+2. In Vercel → Project → Settings → Environment Variables, add:
+   - `DATABASE_URL` = the Neon pooled URL
+   - `NEXTAUTH_URL` = `https://<your-app>.vercel.app`
+   - `NEXTAUTH_SECRET` = output of `openssl rand -base64 32`
+   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+3. Add `https://<your-app>.vercel.app/api/auth/callback/google`
+   to the Google OAuth client's Authorized redirect URIs.
+4. Deploy. On first deploy, run migrations + seed:
+   ```
+   DATABASE_URL=<neon url> npx prisma migrate deploy
+   DATABASE_URL=<neon url> npm run db:seed
+   ```
+
 ## Scripts
 
 - `npm run dev` — dev server
 - `npm run build` / `npm start` — production build & run
 - `npm run lint` / `npm run typecheck` — static checks
+- `npm run db:migrate` — `prisma migrate deploy`
 - `npm run db:seed` — seed the song catalog
-- `npm run db:reset` — wipe the sqlite DB and re-seed
+- `npm run db:reset` — `prisma migrate reset --force && seed`
 
 ## How matching works
 
