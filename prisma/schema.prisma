@@ -1,0 +1,133 @@
+// Prisma schema for LyricMate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// --- NextAuth models ---
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// --- App models ---
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  username      String?   @unique
+  bio           String?
+  createdAt     DateTime  @default(now())
+
+  accounts     Account[]
+  sessions     Session[]
+  lyricLikes   LyricLike[]
+  stories      Story[]
+  following    Follow[]   @relation("follower")
+  followers    Follow[]   @relation("following")
+}
+
+model Song {
+  id         String   @id @default(cuid())
+  title      String
+  artist     String
+  coverColor String   @default("#6366f1")
+  // Simple data URI / URL or empty; audio is optional for MVP
+  audioUrl   String?
+  // Approximate tempo in ms per line for the karaoke reel (e.g. 2800 = 2.8s/line)
+  lineMs     Int      @default(3000)
+  createdAt  DateTime @default(now())
+
+  lyrics     Lyric[]
+}
+
+model Lyric {
+  id       String   @id @default(cuid())
+  songId   String
+  lineIdx  Int
+  text     String
+  song     Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
+  likes    LyricLike[]
+
+  @@unique([songId, lineIdx])
+  @@index([songId])
+}
+
+model LyricLike {
+  id        String   @id @default(cuid())
+  userId    String
+  lyricId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lyric Lyric @relation(fields: [lyricId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lyricId])
+  @@index([userId])
+  @@index([lyricId])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model Story {
+  id        String   @id @default(cuid())
+  userId    String
+  lyricId   String?
+  caption   String?
+  bgColor   String   @default("#111827")
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
