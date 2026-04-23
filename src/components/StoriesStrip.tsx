@@ -2,10 +2,30 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { filterCss } from "./FilterSelector";
+
+type StoryMedia = {
+  id: string;
+  url: string;
+  type: string;
+  filterName: string | null;
+  order: number;
+};
 
 type StoryGroup = {
-  user: { id: string; name: string | null; image: string | null; username: string | null };
-  stories: { id: string; caption: string | null; bgColor: string; createdAt: string }[];
+  user: {
+    id: string;
+    name: string | null;
+    image: string | null;
+    username: string | null;
+  };
+  stories: {
+    id: string;
+    caption: string | null;
+    bgColor: string;
+    createdAt: string;
+    media?: StoryMedia[];
+  }[];
 };
 
 export function StoriesStrip() {
@@ -58,7 +78,9 @@ export function StoriesStrip() {
         ))}
       </div>
 
-      {viewing && <StoryViewer group={viewing} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <StoryViewer group={viewing} onClose={() => setViewing(null)} />
+      )}
     </>
   );
 }
@@ -71,26 +93,59 @@ function StoryViewer({
   onClose: () => void;
 }) {
   const [i, setI] = useState(0);
+  const [muted, setMuted] = useState(true);
   const current = group.stories[i];
 
   useEffect(() => {
+    const hasVideo = current?.media?.some((m) => m.type === "video");
+    const duration = hasVideo ? 10000 : 4500;
     const t = setTimeout(() => {
       if (i + 1 < group.stories.length) setI(i + 1);
       else onClose();
-    }, 4500);
+    }, duration);
     return () => clearTimeout(t);
-  }, [i, group.stories.length, onClose]);
+  }, [i, group.stories.length, onClose, current]);
 
   if (!current) return null;
+
+  const hasMedia = current.media && current.media.length > 0;
+  const firstMedia = hasMedia ? current.media![0] : null;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
       onClick={onClose}
     >
       <div
-        className="relative flex h-[85vh] w-[90vw] max-w-md flex-col justify-center rounded-2xl p-8 text-center"
-        style={{ backgroundColor: current.bgColor }}
+        className="relative flex h-[85vh] w-[90vw] max-w-md flex-col justify-center overflow-hidden rounded-2xl"
+        style={!hasMedia ? { backgroundColor: current.bgColor } : undefined}
+        onClick={(e) => e.stopPropagation()}
       >
+        {hasMedia && firstMedia && (
+          <div
+            className="absolute inset-0"
+            style={{ filter: filterCss(firstMedia.filterName) }}
+          >
+            {firstMedia.type === "image" ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={firstMedia.url}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <video
+                src={firstMedia.url}
+                className="h-full w-full object-cover"
+                autoPlay
+                loop
+                muted={muted}
+                playsInline
+              />
+            )}
+          </div>
+        )}
+
         <div className="absolute left-4 right-4 top-4 flex gap-1">
           {group.stories.map((_, j) => (
             <div
@@ -101,6 +156,7 @@ function StoryViewer({
             />
           ))}
         </div>
+
         <div className="absolute left-4 top-8 flex items-center gap-2 text-sm text-white/90">
           {group.user.image ? (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -114,9 +170,23 @@ function StoryViewer({
             {group.user.username ?? group.user.name}
           </span>
         </div>
-        <p className="mt-8 whitespace-pre-wrap text-2xl font-semibold leading-snug text-white">
-          {current.caption ?? "·"}
-        </p>
+
+        {firstMedia?.type === "video" && (
+          <button
+            onClick={() => setMuted((m) => !m)}
+            className="absolute bottom-4 right-4 z-10 rounded-full bg-black/50 px-3 py-1 text-xs text-white"
+          >
+            {muted ? "Unmute" : "Mute"}
+          </button>
+        )}
+
+        <div className="relative z-10 px-8">
+          {current.caption && (
+            <p className="whitespace-pre-wrap text-2xl font-semibold leading-snug text-white drop-shadow-lg">
+              {current.caption}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

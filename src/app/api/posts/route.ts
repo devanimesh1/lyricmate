@@ -27,6 +27,7 @@ export async function GET(req: Request) {
           },
         },
       },
+      media: { orderBy: { order: "asc" } },
     },
   });
   return NextResponse.json({
@@ -37,6 +38,14 @@ export async function GET(req: Request) {
       lyricId: p.lyricId,
       text: p.lyric.text,
       song: p.lyric.song,
+      media: p.media.map((m) => ({
+        id: m.id,
+        url: m.url,
+        type: m.type,
+        thumbnailUrl: m.thumbnailUrl,
+        filterName: m.filterName,
+        order: m.order,
+      })),
     })),
   });
 }
@@ -49,6 +58,14 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
     lyricId?: string;
     caption?: string;
+    media?: {
+      url: string;
+      type: string;
+      thumbnailUrl?: string;
+      durationSec?: number;
+      filterName?: string;
+      order?: number;
+    }[];
   };
   const lyricId = typeof body.lyricId === "string" ? body.lyricId : "";
   if (!lyricId) {
@@ -58,11 +75,26 @@ export async function POST(req: Request) {
   if (!lyric) {
     return NextResponse.json({ error: "lyric_not_found" }, { status: 404 });
   }
+
+  const mediaItems = Array.isArray(body.media) ? body.media.slice(0, 10) : [];
+
   const post = await prisma.post.create({
     data: {
       userId: me.id,
       lyricId,
       caption: body.caption?.slice(0, 240) || null,
+      media: mediaItems.length
+        ? {
+            create: mediaItems.map((m, i) => ({
+              url: m.url,
+              type: m.type === "video" ? "video" : "image",
+              thumbnailUrl: m.thumbnailUrl || null,
+              durationSec: m.durationSec ?? null,
+              filterName: m.filterName || null,
+              order: m.order ?? i,
+            })),
+          }
+        : undefined,
     },
   });
   return NextResponse.json({ post: { id: post.id } });

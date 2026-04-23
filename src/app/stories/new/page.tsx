@@ -1,30 +1,42 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { signIn, useSession } from "next-auth/react";
+import { useSession, signIn } from "next-auth/react";
+import { MediaPicker, type PickedFile } from "@/components/MediaPicker";
+import {
+  FilterSelector,
+  type FilterName,
+} from "@/components/FilterSelector";
+import { useUpload } from "@/lib/useUpload";
 
-const COLORS = [
+const BG_COLORS = [
   "#111827",
   "#7c3aed",
   "#db2777",
-  "#0ea5e9",
   "#059669",
-  "#f59e0b",
+  "#d97706",
+  "#1d4ed8",
   "#dc2626",
 ];
 
 export default function NewStoryPage() {
-  const { status } = useSession();
   const router = useRouter();
+  const { status } = useSession();
   const [caption, setCaption] = useState("");
-  const [bg, setBg] = useState(COLORS[1]);
-  const [submitting, setSubmitting] = useState(false);
+  const [bgColor, setBgColor] = useState(BG_COLORS[0]);
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [filter, setFilter] = useState<FilterName>("none");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { upload, uploading, progress, error: uploadError } = useUpload();
+
+  const onFilesChange = useCallback((f: PickedFile[]) => setFiles(f), []);
 
   if (status === "unauthenticated") {
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
-        <p className="text-zinc-400">Sign in to post a story.</p>
+        <p className="text-zinc-400">Sign in to create a story.</p>
         <button
           onClick={() => signIn("google", { callbackUrl: "/stories/new" })}
           className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black"
@@ -35,51 +47,112 @@ export default function NewStoryPage() {
     );
   }
 
-  async function post() {
-    setSubmitting(true);
-    await fetch("/api/stories", {
+  async function submit() {
+    if (!caption.trim() && files.length === 0) return;
+    setSaving(true);
+    setError(null);
+
+    let mediaPayload: {
+      url: string;
+      type: string;
+      durationSec: number | null;
+      filterName: string | null;
+      order: number;
+    }[] = [];
+
+    if (files.length > 0) {
+      const uploaded = await upload(files, filter);
+      if (!uploaded) {
+        setSaving(false);
+        return;
+      }
+      mediaPayload = uploaded;
+    }
+
+    const res = await fetch("/api/stories", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ caption, bgColor: bg }),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        caption: caption || null,
+        bgColor,
+        media: mediaPayload.length > 0 ? mediaPayload : undefined,
+      }),
     });
+
+    if (!res.ok) {
+      setError("Could not create story. Try again.");
+      setSaving(false);
+      return;
+    }
     router.push("/");
+    router.refresh();
   }
+
+  const firstPreview = files.length > 0 ? files[0].preview : null;
 
   return (
     <div className="space-y-4 py-2">
-      <h1 className="text-lg font-semibold">New story</h1>
-      <div
-        className="flex min-h-[60vh] items-center justify-center rounded-2xl p-6 text-center text-2xl font-semibold leading-snug text-white"
-        style={{ backgroundColor: bg }}
-      >
-        <textarea
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          placeholder="Share a lyric or a feeling…"
-          rows={4}
-          maxLength={240}
-          className="w-full resize-none bg-transparent text-center text-2xl placeholder:text-white/50 focus:outline-none"
+      <h1 className="text-xl font-bold text-white">New story</h1>
+      <p className="text-sm text-zinc-400">
+        Share a moment — text, photos, or videos (expires in 24h).
+      </p>
+
+      <MediaPicker files={files} onChange={onFilesChange} />
+
+      {files.length > 0 && (
+        <FilterSelector
+          previewUrl={firstPreview}
+          selected={filter}
+          onChange={setFilter}
         />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {COLORS.map((c) => (
-          <button
-            key={c}
-            onClick={() => setBg(c)}
-            className={`h-8 w-8 rounded-full border-2 ${
-              bg === c ? "border-white" : "border-transparent"
-            }`}
-            style={{ backgroundColor: c }}
-            aria-label={`background ${c}`}
-          />
-        ))}
-      </div>
+      )}
+
+      {files.length === 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-zinc-400">Background</p>
+          <div className="flex gap-2">
+            {BG_COLORS.map((c) => (
+              <button
+                key={c}
+                onClick={() => setBgColor(c)}
+                className={`h-8 w-8 rounded-full ${
+                  bgColor === c ? "ring-2 ring-fuchsia-500 ring-offset-2 ring-offset-black" : ""
+                }`}
+                style={{ backgroundColor: c }}
+                aria-label={c}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <textarea
+        value={caption}
+        onChange={(e) => setCaption(e.target.value)}
+        maxLength={240}
+        rows={4}
+        placeholder="What's on your mind..."
+        className="w-full rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-white placeholder:text-zinc-500 focus:border-fuchsia-500 focus:outline-none"
+      />
+
+      {(error || uploadError) && (
+        <div className="rounded-xl border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
+          {error || uploadError}
+        </div>
+      )}
+
+      {uploading && (
+        <div className="text-xs text-zinc-400">
+          Uploading... {progress}%
+        </div>
+      )}
+
       <button
-        disabled={submitting || !caption.trim()}
-        onClick={post}
-        className="w-full rounded-full bg-white py-3 text-sm font-semibold text-black disabled:opacity-50"
+        onClick={submit}
+        disabled={(!caption.trim() && files.length === 0) || saving || uploading}
+        className="rounded-full bg-white px-6 py-2 text-sm font-semibold text-black disabled:opacity-40"
       >
-        {submitting ? "posting…" : "Post story (24h)"}
+        {saving ? (uploading ? `Uploading ${progress}%` : "Sharing...") : "Share story"}
       </button>
     </div>
   );
