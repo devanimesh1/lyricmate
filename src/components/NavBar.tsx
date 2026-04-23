@@ -82,6 +82,12 @@ export function NavBar() {
         <div className="mx-auto flex max-w-xl items-center justify-around px-4 py-3">
           <NavLink href="/" label="Reels" emoji="🎵" active={isActive(pathname, "/")} />
           <NavLink
+            href="/search"
+            label="Search"
+            emoji="🔎"
+            active={isActive(pathname, "/search")}
+          />
+          <NavLink
             href="/suggestions"
             label="Friends"
             emoji="✨"
