@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { use } from "react";
+import { PostsGrid } from "@/components/PostsGrid";
 
 type Profile = {
   user: {
@@ -131,6 +132,11 @@ export default function UserProfilePage({
           </ul>
         </div>
       )}
+
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-zinc-300">Posts</h2>
+        <PostsGrid userId={data.user.id} isMe={data.isMe} />
+      </div>
 
       <div>
         <h2 className="mb-2 text-sm font-semibold text-zinc-300">

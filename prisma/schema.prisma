@@ -55,10 +55,16 @@ model User {
   bio           String?
   createdAt     DateTime  @default(now())
 
+  // Onboarding: populated when the user finishes the genre + artist picker.
+  onboardedAt   DateTime?
+  genres        String[]  @default([])
+  artists       String[]  @default([])
+
   accounts     Account[]
   sessions     Session[]
   lyricLikes   LyricLike[]
   stories      Story[]
+  posts        Post[]
   following    Follow[]   @relation("follower")
   followers    Follow[]   @relation("following")
 }
@@ -87,6 +93,7 @@ model Lyric {
   text     String
   song     Song     @relation(fields: [songId], references: [id], onDelete: Cascade)
   likes    LyricLike[]
+  posts    Post[]
 
   @@unique([songId, lineIdx])
   @@index([songId])
@@ -133,4 +140,20 @@ model Story {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+// Permanent posts — one lyric line + optional caption that a user pins to
+// their profile grid. Unlike Story these never expire.
+model Post {
+  id        String   @id @default(cuid())
+  userId    String
+  lyricId   String
+  caption   String?
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lyric Lyric @relation(fields: [lyricId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSession, signIn } from "next-auth/react";
+import { PostsGrid } from "@/components/PostsGrid";
 
 type Me = {
   user: {
@@ -157,6 +158,11 @@ export default function MyProfilePage() {
           Edit profile
         </button>
       )}
+
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-zinc-300">Your posts</h2>
+        <PostsGrid userId={u.id} isMe={true} />
+      </div>
 
       <div>
         <h2 className="mb-2 text-sm font-semibold text-zinc-300">
