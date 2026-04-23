@@ -80,7 +80,7 @@ export function NavBar() {
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-900 bg-black/90 backdrop-blur">
         <div className="mx-auto flex max-w-xl items-center justify-around px-4 py-3">
-          <NavLink href="/" label="Reels" emoji="🎵" active={isActive(pathname, "/")} />
+          <NavLink href="/" label="Home" emoji="🏠" active={isActive(pathname, "/")} />
           <NavLink
             href="/search"
             label="Search"
@@ -88,16 +88,16 @@ export function NavBar() {
             active={isActive(pathname, "/search")}
           />
           <NavLink
-            href="/suggestions"
-            label="Friends"
-            emoji="✨"
-            active={isActive(pathname, "/suggestions")}
+            href="/posts/new"
+            label="Post"
+            emoji="➕"
+            active={isActive(pathname, "/posts/new")}
           />
           <NavLink
-            href="/stories/new"
-            label="Story"
-            emoji="➕"
-            active={isActive(pathname, "/stories/new")}
+            href="/discover"
+            label="Discover"
+            emoji="✨"
+            active={isActive(pathname, "/discover")}
           />
           <NavLink
             href="/profile"
