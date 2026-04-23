@@ -1,6 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-import path from "node:path";
+import { PrismaPg } from "@prisma/adapter-pg";
 import "dotenv/config";
 
 type SeedSong = {
@@ -95,12 +94,9 @@ const SONGS: SeedSong[] = [
 ];
 
 async function main() {
-  const rawUrl = process.env.DATABASE_URL ?? "file:./dev.db";
-  const rawPath = rawUrl.replace(/^file:/, "");
-  const resolved = path.isAbsolute(rawPath)
-    ? `file:${rawPath}`
-    : `file:${path.join(process.cwd(), "prisma", rawPath)}`;
-  const adapter = new PrismaBetterSqlite3({ url: resolved });
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const adapter = new PrismaPg({ connectionString: url });
   const prisma = new PrismaClient({ adapter });
 
   for (const song of SONGS) {
