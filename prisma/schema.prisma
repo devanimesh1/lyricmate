@@ -72,6 +72,9 @@ model Song {
   audioUrl   String?
   // Approximate tempo in ms per line for the karaoke reel (e.g. 2800 = 2.8s/line)
   lineMs     Int      @default(3000)
+  // When a song was imported from LRCLIB we stash the remote ID so we never
+  // double-insert the same track and can link back for metadata refresh.
+  lrclibId   Int?     @unique
   createdAt  DateTime @default(now())
 
   lyrics     Lyric[]
